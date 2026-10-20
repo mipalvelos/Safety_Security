@@ -127,14 +127,20 @@ mapview(accidents_grid, zcol = "n_accidents")
 #st_write(accidents_grid, "Data/accidents_grid9.gpkg", delete_dsn = TRUE)
 
 
-## 2.2. Fetch road info from OSM ------------------------------------------
-# lisboa_roads <- opq(
-#   bbox = lisboa_bbox,
-#   osm_types = 
-# )
+## 2.2. Fetch road data from OSM ------------------------------------------
+lisboa_roads <- opq(bbox = lisboa_bbox, osm_types = "way") |>
+  add_osm_feature(key = "highway", 
+                  value = c("motorway","motorway_link","trunk","trunk_link",
+                            "primary","secondary","tertiary","residential")
+                  ) |>
+  osmdata_sf(quiet = FALSE)
+lisboa_roads <- lisboa_roads$osm_lines
+lisboa_roads <- lisboa_roads |> dplyr::select(osm_id, name, highway, geometry) |> st_transform(3763) 
+mapview(lisboa_roads, zcol = "highway")
 
-
-
+## 2.3. Intersect grid with road network ---------------------------------
+accidents_grid_roads <- accidents_grid[lengths(st_intersects(accidents_grid, lisboa_roads)) > 0, ]
+mapview(accidents_grid_roads, zcol = "n_accidents")
 
 
 
