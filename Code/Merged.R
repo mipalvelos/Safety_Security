@@ -119,21 +119,58 @@ grid_attributes <- points_in_grid |> st_drop_geometry() |> # Getting each grid c
     
     # Count number of accidents in daytime and nighttime, including "Dawn or dusk" as nighttime.
     # Also calculate the percentage of accidents at nighttime.
-    n_accidents_daytime = sum(Brightness == "During the day" | Brightness == "During the day and very sunny"),
-    n_accidents_nighttime = sum(Brightness == "Night with lighting" | Brightness == "Night without lighting" | Brightness == "Dawn or dusk"),
-    ratio_accidents_nighttime = n_accidents_nighttime/(n_accidents_daytime + n_accidents_nighttime),
+    n_accidents_time_day = sum(Brightness == "During the day" | Brightness == "During the day and very sunny"),
+    n_accidents_time_night = sum(Brightness == "Night with lighting" | Brightness == "Night without lighting" | Brightness == "Dawn or dusk"),
+    ratio_accidents_time_night = n_accidents_time_night / (n_accidents_time_day + n_accidents_time_night),
     
     # Count number and ratios of accidents at intersections (highway accidents don't count to the ratio)
-    n_accidents_intersection = sum(Intersection_road == "At the intersection" | Intersection_road == "At the junction" | Intersection_road == "At the roundabout"),
-    n_accidents_not_intersection = sum(Intersection_road == "Not at the intersection"),
-    n_accidents_highway = sum(Intersection_road == "entry ramp" | Intersection_road == "Deceleration lane" | Intersection_road == "Acceleration lane"),
-    ratio_accidents_intersection = n_accidents_intersection/(n_accidents_intersection + n_accidents_not_intersection),
+    n_accidents_intersection_true = sum(Intersection_road == "At the intersection" | Intersection_road == "At the junction" | Intersection_road == "At the roundabout"),
+    n_accidents_intersection_false = sum(Intersection_road == "Not at the intersection"),
+    ratio_accidents_intersection = n_accidents_intersection_true / (n_accidents_intersection_true + n_accidents_intersection_false),
     
+    # Count number and ratios of accidents at main roads
+    # Note that all municipal roads (including 2ª Circular, Calçada de Carriche, etc.) are 
+    # classified as "Local Access Street", which is a limitation of the dataset.
+    n_accidents_road_main = sum( 
+      Type_of_Road == "Bridge" |             # Ponte 25 de Abril
+      Type_of_Road == "Highway" |            # Actual motorways ("Auto-estradas", A2 and A5)
+      Type_of_Road == "Main Distributor" |   # IPs ("Itinerários Principais", almost highways)
+      Type_of_Road == "Local Distributor" |  # ICs ("Itinerários Complementares", also almost highways)
+      Type_of_Road == "Other"                # Includes access roads to highways
+      ),
+    n_accidents_road_minor = sum(Type_of_Road == "Local Access Street"), # All other roads
+    ratio_accidents_road_main = n_accidents_road_main / (n_accidents_road_main + n_accidents_road_minor),
+    
+    # Number and ratio of accidents in good or bad weather 
+    n_accidents_weather_good = sum(Atmospheric_Factors == "Good weather"),
+    n_accidents_weather_bad = sum(
+      Atmospheric_Factors == "Rain" | 
+      Atmospheric_Factors == "Fog" | 
+      Atmospheric_Factors == "Strong Wind"),
+    ratio_accidents_weather_bad = n_accidents_weather_bad / (n_accidents_weather_bad + n_accidents_weather_good),
+    
+    # Number and ratio of accidents in straight or curved segments
+    n_accidents_geometry_straight = sum(Geometry_1 == "Straight segment"),
+    n_accidents_geometry_curved = sum(Geometry_1 == "Curved segment"),
+    ratio_accidents_geometry_curved = n_accidents_geometry_curved / (n_accidents_geometry_curved + n_accidents_geometry_straight),
+    
+    # Number and ratio of accidents in flat or sloped segments
+    n_accidents_geometry_flat = sum(Geometry_2 == "on a flat section"),
+    n_accidents_geometry_slope = sum(Geometry_2 == "on a sloped section" | Geometry_2 == "on a hillcrest"),
+    ratio_accidents_geometry_slope = n_accidents_geometry_slope / (n_accidents_geometry_slope + n_accidents_geometry_flat),    
+
     # Number of accidents of each type
     n_accidents_collision = sum(Type_of_Crash == "Collision between vehicles"),
     n_accidents_runover = sum(Type_of_Crash == "Hit by a vehicle"),
     n_accidents_lost_control = sum(Type_of_Crash == "Lost control of vehicle")
   )
+
+
+### NEXT STEPS:
+# Add the following variables to model:
+# Road_Carach (percentage of accidents in one-way roads)
+# Geometry1 (percentage of accidents in non-straight segments)
+
 
 grid_attributes$entropy_type_of_crash <- vegan::diversity(
   as.matrix(sf::st_drop_geometry(grid_attributes) |>
@@ -153,14 +190,29 @@ accidents_grid <- lisboa_grid |> left_join(grid_attributes, by = "h3_address") |
     n_injuries_fatal = coalesce(n_injuries_fatal, 0L),
     mean_severity = coalesce(mean_severity, 0L),
     
-    n_accidents_daytime = coalesce(n_accidents_daytime, 0L),
-    n_accidents_nighttime = coalesce(n_accidents_nighttime, 0L),
-    ratio_accidents_nighttime = coalesce(ratio_accidents_nighttime, 0L),
+    n_accidents_time_day = coalesce(n_accidents_time_day, 0L),
+    n_accidents_time_night = coalesce(n_accidents_time_night, 0L),
+    ratio_accidents_time_night = coalesce(ratio_accidents_time_night, 0L),
     
-    n_accidents_intersection = coalesce(n_accidents_intersection, 0L),
-    n_accidents_not_intersection = coalesce(n_accidents_not_intersection, 0L),
-    n_accidents_highway = coalesce(n_accidents_highway, 0L),
+    n_accidents_intersection_true = coalesce(n_accidents_intersection_true, 0L),
+    n_accidents_intersection_false = coalesce(n_accidents_intersection_false, 0L),
     ratio_accidents_intersection = coalesce(ratio_accidents_intersection, 0L),
+    
+    n_accidents_road_main = coalesce(n_accidents_road_main, 0L), 
+    n_accidents_road_minor = coalesce(n_accidents_road_minor, 0L),
+    ratio_accidents_road_main = coalesce(ratio_accidents_road_main, 0L),
+    
+    n_accidents_weather_good = coalesce(n_accidents_weather_good, 0L), 
+    n_accidents_weather_bad = coalesce(n_accidents_weather_bad, 0L),
+    ratio_accidents_weather_bad = coalesce(ratio_accidents_weather_bad, 0L),
+    
+    n_accidents_geometry_straight = coalesce(n_accidents_geometry_straight, 0L), 
+    n_accidents_geometry_curved = coalesce(n_accidents_geometry_curved, 0L),
+    ratio_accidents_geometry_curved = coalesce(ratio_accidents_geometry_curved, 0L),
+    
+    n_accidents_geometry_flat = coalesce(n_accidents_geometry_flat, 0L), 
+    n_accidents_geometry_slope = coalesce(n_accidents_geometry_slope, 0L),
+    ratio_accidents_geometry_slope = coalesce(ratio_accidents_geometry_slope, 0L),
     
     n_accidents_collision = coalesce(n_accidents_collision, 0L),
     n_accidents_runover = coalesce(n_accidents_runover, 0L),
@@ -193,24 +245,46 @@ accidents_grid_roads <- accidents_grid[lengths(st_intersects(accidents_grid, lis
 # mapview(accidents_grid_roads, zcol = "n_injuries_serious")
 # mapview(accidents_grid_roads, zcol = "n_injuries_fatal")
 # mapview(accidents_grid_roads, zcol = "mean_severity")
-# mapview(accidents_grid_roads, zcol = "ratio_accidents_nighttime")
+# mapview(accidents_grid_roads, zcol = "ratio_accidents_time_night")
 # mapview(accidents_grid_roads, zcol = "ratio_accidents_intersection")
+# mapview(accidents_grid_roads, zcol = "ratio_accidents_main_road")
+# mapview(accidents_grid_roads, zcol = "ratio_accidents_weather_bad")
+# mapview(accidents_grid_roads, zcol = "ratio_accidents_geometry_curved")
+# mapview(accidents_grid_roads, zcol = "ratio_accidents_geometry_slope")
 # mapview(accidents_grid_roads, zcol = "entropy_type_of_crash")
 
 
-# 3. First model ---------------------------------------------------------
+# 3. Frequency models ---------------------------------------------------------
 ## 3.1. First model (Poisson) -----------------------------------------------------------
 # First model. Offset is not being used due to unavailability of traffic volumes data.
-model1 = glm(
-  n_accidents ~ ratio_accidents_nighttime + ratio_accidents_intersection + entropy_type_of_crash, # + offset(traffic_volume)
+
+freq_model1 = glm(
+  n_accidents ~ ratio_accidents_time_night + 
+                ratio_accidents_intersection + 
+                ratio_accidents_road_main +
+                ratio_accidents_weather_bad + 
+                ratio_accidents_geometry_curved + 
+                ratio_accidents_geometry_slope +
+                entropy_type_of_crash, # + offset(traffic_volume)
   family = poisson(link = "log"),
   data = accidents_grid_roads |> st_drop_geometry() |> data.frame(),
   method = "glm.fit"
 )
+summary(freq_model1)
 
-### NEXT STEPS:
-# Add the following variables to model:
-# Type_of_Road (percentage of accidents in not main roads?)
-# Atmospheric_Factors (percentage of accidents in bad weather)
-# Road_Carach (percentage of accidents in one-way roads)
-# Geometry1 (percentage of accidents in non-straight segments)
+# 4. Severity models ---------------------------------------------------------
+## 4.1. Cumulative link model using logit -----------------------------------------------------------
+# Dúvida: para fazer o modelo para a gravidade dos acidentes, é preciso utilizar uma variável categórica
+# Há alguma maneira de o fazer utilizando os dados agregados à célula de grid (portanto, usando
+# a mean_severity, que é contínua)? Ou é necessário usar os pontos individuais dos acidentes?
+
+# sev_model1 <- clm(as.factor(mean_severity) ~ 
+#                   ratio_accidents_time_night +
+#                   ratio_accidents_intersection +
+#                   ratio_accidents_road_main +
+#                   ratio_accidents_weather_bad + 
+#                   ratio_accidents_geometry_curved +
+#                   ratio_accidents_geometry_slope,
+#               data = accidents_grid_roads,
+#               link = "logit")
+# summary(sev_model1)
