@@ -220,8 +220,6 @@ accidents_grid <- lisboa_grid |> left_join(grid_attributes, by = "h3_address") |
     entropy_type_of_crash = coalesce(entropy_type_of_crash, 0L)
   )
 
-st_write(accidents_grid, "Data/accidents_grid9.gpkg", delete_dsn = TRUE)
-
 ## 2.2. Fetch road data from OSM ------------------------------------------
 # Fetched once from OSM, only fetch again if file is lost (query limits are not great)
 # lisboa_roads <- opq(bbox = lisboa_bbox, osm_types = "way") |>
@@ -288,3 +286,7 @@ summary(freq_model1)
 #               data = accidents_grid_roads,
 #               link = "logit")
 # summary(sev_model1)
+
+# 5. Export -------------------------------------------------------------
+st_write(accidents_grid_roads, "Data/accidents_grid.gpkg", delete_dsn = TRUE)
+write.csv(accidents_grid_roads, "Data/accidents_grid.csv")
