@@ -253,8 +253,8 @@ accidents_grid_roads <- accidents_grid[lengths(st_intersects(accidents_grid, lis
 
 
 # 3. Frequency models ---------------------------------------------------------
-## 3.1. First model (Poisson) -----------------------------------------------------------
-# First model. Offset is not being used due to unavailability of traffic volumes data.
+## 3.1. Base Model (Poisson) -----------------------------------------------------------
+# Base model. Offset is not being used due to unavailability of traffic volumes data.
 
 freq_model1 = glm(
   n_accidents ~ ratio_accidents_time_night + 
@@ -268,25 +268,69 @@ freq_model1 = glm(
   data = accidents_grid_roads |> st_drop_geometry() |> data.frame(),
   method = "glm.fit"
 )
+
 summary(freq_model1)
+# All signals look well (all independent variables positively correlate with the dependent, which makes sense).
+# All variables apart from "ratio_accidents_geometry_curved" are statistically significant at p = 0.01.
+# Furthermore, residual deviance (1185.6) is higher than degrees of freedom (700), meaning there is likely overdispersion.
 
-# 4. Severity models ---------------------------------------------------------
-## 4.1. Cumulative link model using logit -----------------------------------------------------------
-# Dúvida: para fazer o modelo para a gravidade dos acidentes, é preciso utilizar uma variável categórica
-# Há alguma maneira de o fazer utilizando os dados agregados à célula de grid (portanto, usando
-# a mean_severity, que é contínua)? Ou é necessário usar os pontos individuais dos acidentes?
+nagelkerke(freq_model1)
+# McFadden pseudo-R2: 0.348 - this is a good result, corresponding approximately to a 0.8 "linear" R2.
+# This means the model fits the data correctly.
+# However, the p-value given by the LR test is much lower than 0.05 (3.714e-307),
+# meaning there is significant overdispersion of data.
+# This means we should run a negative binomial model, to see if it better captures the data.
 
-# sev_model1 <- clm(as.factor(mean_severity) ~ 
-#                   ratio_accidents_time_night +
-#                   ratio_accidents_intersection +
-#                   ratio_accidents_road_main +
-#                   ratio_accidents_weather_bad + 
-#                   ratio_accidents_geometry_curved +
-#                   ratio_accidents_geometry_slope,
-#               data = accidents_grid_roads,
-#               link = "logit")
-# summary(sev_model1)
+Anova(freq_model1, type = "III", test = "Wald")
+# The type III test maintains the significance of all variables (apart from "ratio_accidents_geometry_curved").
+# This means all statistically significant variables "independently contribute" to the model.
 
-# 5. Export -------------------------------------------------------------
+
+## 3.2. Improved model (Negative Binomial) ------------------------------------------------------------------
+# Improved model, using the same variables as the base.
+
+freq_model2 = glm.nb(
+  n_accidents ~ ratio_accidents_time_night + 
+    ratio_accidents_intersection + 
+    ratio_accidents_road_main +
+    ratio_accidents_weather_bad + 
+    ratio_accidents_geometry_curved + 
+    ratio_accidents_geometry_slope +
+    entropy_type_of_crash, # + offset(traffic_volume)
+  data = accidents_grid_roads |> st_drop_geometry() |> data.frame(),
+)
+
+summary(freq_model2)
+# The results are similar to that of the Poisson model. All signals and statistically significant variables are maintained.
+# The residual deviance is now 688.35, very close to the 700 degrees of freedom, meaning there is no over- or under- dispersion.
+
+nagelkerke(freq_model2)
+# Pseudo-R2 is smaller (0.19) but not comparable to the base model.
+# The models will only be compared through AIC and BIC.
+
+Anova(freq_model2, type = "III", test = "Wald")
+# Similar results to those of the base model.
+
+
+### 3.3. AIC and BIC ----------------------------------------------------------
+aic <- data.frame(freq_model1 = AIC(freq_model1), freq_model2 = AIC(freq_model2))
+bic <- data.frame(freq_model1 = BIC(freq_model1), freq_model2 = BIC(freq_model2))
+
+# Smaller AIC and BIC -> better model
+# In this case, both of them are smaller for the negative binomal model (although the difference is not big)
+# meaning the NB is a better model relative to the Poisson.
+
+#      freq_model_1   freq_model2
+# AIC      2716          2547
+# BIC      2752          2588
+
+
+# 4. Severity models (not made here) ---------------------------------------------------------
+
+
+# 5. Save and export -------------------------------------------------------------
 st_write(accidents_grid_roads, "Data/accidents_grid.gpkg", delete_dsn = TRUE)
 write.csv(accidents_grid_roads, "Data/accidents_grid.csv")
+
+saveRDS(freq_model1, "Data/freq_model_poisson.rds")
+saveRDS(freq_model2, "Data/freq_model_NB.rds")
