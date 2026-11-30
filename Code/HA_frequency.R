@@ -125,7 +125,7 @@ grid_attributes <- points_in_grid |> st_drop_geometry() |> # Getting each grid c
     
     # Count number and ratios of accidents at intersections (highway accidents don't count to the ratio)
     n_accidents_intersection_true = sum(Intersection_road == "At the intersection" | Intersection_road == "At the junction" | Intersection_road == "At the roundabout"),
-    n_accidents_intersection_false = sum(Intersection_road == "Not at the intersection"),
+    n_accidents_intersection_false = sum(Intersection_road == "Not at the intersection" | Intersection_road == "entry ramp" | Intersection_road == "exit ramp"),
     ratio_accidents_intersection = n_accidents_intersection_true / (n_accidents_intersection_true + n_accidents_intersection_false),
     
     # Count number and ratios of accidents at main roads
