@@ -299,6 +299,7 @@ summary(freq_model2)
 
 nagelkerke(freq_model2)
 # Pseudo-R2 is smaller (0.19) but not comparable to the base model.
+# Likelihood ratio test: LogLik.diff -305.69; p.value 8.59e-128
 # The models will only be compared through AIC and BIC.
 
 Anova(freq_model2, type = "III", test = "Wald")
@@ -316,6 +317,20 @@ bic <- data.frame(freq_model1 = BIC(freq_model1), freq_model2 = BIC(freq_model2)
 #      freq_model_1   freq_model2
 # AIC      2716          2547
 # BIC      2752          2588
+
+## 3.4. Elasticities --------------------------------------------------------------------
+elasticity <- data.frame(
+  variable = c("ratio_accidents_time_night", 
+               "ratio_accidents_intersection", 
+               "ratio_accidents_road_main", 
+               "ratio_accidents_geometry_slope", 
+               "entropy_type_of_crash"),
+  elasticity = c(as.numeric(freq_model2$coefficients["ratio_accidents_time_night"] * mean(accidents_grid_roads$ratio_accidents_time_night)/mean(accidents_grid_roads$n_accidents)), 
+                 as.numeric(freq_model2$coefficients["ratio_accidents_intersection"] * mean(accidents_grid_roads$ratio_accidents_intersection)/mean(accidents_grid_roads$n_accidents)), 
+                 as.numeric(freq_model2$coefficients["ratio_accidents_road_main"] * mean(accidents_grid_roads$ratio_accidents_road_main)/mean(accidents_grid_roads$n_accidents)), 
+                 as.numeric(freq_model2$coefficients["ratio_accidents_geometry_slope"] * mean(accidents_grid_roads$ratio_accidents_geometry_slope)/mean(accidents_grid_roads$n_accidents)), 
+                 as.numeric(freq_model2$coefficients["entropy_type_of_crash"] * mean(accidents_grid_roads$entropy_type_of_crash)/mean(accidents_grid_roads$n_accidents))
+                 ))
 
 
 # 4. Severity models (not made here) ---------------------------------------------------------
