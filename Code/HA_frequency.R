@@ -87,7 +87,7 @@ mapview(data_geo, zcol = "Severity_Level", col.regions = colorRampPalette(c("whi
 # coords <- st_coordinates(data_geo) |> as.data.frame()
 # ggplot() +
 #   stat_density_2d_filled(
-#     data = coords, 
+#     data = coords,
 #     aes(X, Y, fill = after_stat(level)), # creates density levels for the points distribution
 #     alpha = 1, # opacity of the density layer
 #     contour_var = "ndensity"
@@ -164,13 +164,6 @@ grid_attributes <- points_in_grid |> st_drop_geometry() |> # Getting each grid c
     n_accidents_runover = sum(Type_of_Crash == "Hit by a vehicle"),
     n_accidents_lost_control = sum(Type_of_Crash == "Lost control of vehicle")
   )
-
-
-### NEXT STEPS:
-# Add the following variables to model:
-# Road_Carach (percentage of accidents in one-way roads)
-# Geometry1 (percentage of accidents in non-straight segments)
-
 
 grid_attributes$entropy_type_of_crash <- vegan::diversity(
   as.matrix(sf::st_drop_geometry(grid_attributes) |>
