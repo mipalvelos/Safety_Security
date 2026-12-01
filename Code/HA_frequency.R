@@ -21,6 +21,14 @@ library(vegan) # to calculate entropy among variables
 
 mapviewOptions(basemaps = c("OpenStreetMap", "Esri.WorldImagery", "Esri.WorldGrayCanvas"))
 
+# Script structure:
+# 0. Creation of base objects (Lisbon boundaries and grid)
+# 1. Reading and joining datasets from crash frequency and severity.
+# 2. Preliminary data analysis and aggregation of crashes to the grid.
+# 3. Crash frequency modelling (3.1. - Poisson, 3.2. - Negative Binomial).
+# 4. File export.
+
+
 # 0. Script description and base objects ---------------------------------------------------------
 ### Lisbon Municipality polygon
 lisboa_geo <- st_read("Data/Lisboa.gpkg") |> st_transform(4326)
@@ -332,11 +340,7 @@ elasticity <- data.frame(
                  as.numeric(freq_model2$coefficients["entropy_type_of_crash"] * mean(accidents_grid_roads$entropy_type_of_crash)/mean(accidents_grid_roads$n_accidents))
                  ))
 
-
-# 4. Severity models (not made here) ---------------------------------------------------------
-
-
-# 5. Save and export -------------------------------------------------------------
+# 4. Save and export -------------------------------------------------------------
 st_write(accidents_grid_roads, "Data/accidents_grid.gpkg", delete_dsn = TRUE)
 write.csv(accidents_grid_roads, "Data/accidents_grid.csv")
 
